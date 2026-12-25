@@ -1,6 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { RealtimeGateway } from './realtime.gateway.js';
+import { Cron, CronExpression } from '@nestjs/schedule';
+import { env } from 'process';
+
 
 const HOUR = 60 * 60 * 1000;
 
@@ -19,11 +22,29 @@ export class RemindersService {
   // TODO C1: run every hour (@Cron). Find the events that start more than 23 and
   // at most 24 hours after `now`, with their bookings, and notify each student who
   // booked: "Reminder: <title> starts tomorrow". Return how many were sent.
+  @Cron(CronExpression.EVERY_HOUR)
   async sendReminders(now = new Date()): Promise<number> {
-    void now;
-    void HOUR;
-    void this.prisma;
-    void this.realtime;
-    return 0;
+    const from = new Date(now.getTime() + 23 * HOUR);
+    const to = new Date(now.getTime() + 24 * HOUR);
+
+    const events = await this.prisma.event.findMany({
+      where:{ 
+        startsAt: {gt: from, lte: to},
+      },
+      include: {
+        bookings: { select: {userId: true} },
+      },
+    });
+    let sent = 0;
+    for (const event of events){
+      for (const booking of event.bookings){
+        this.realtime.notify(booking.userId, { 
+          eventId: event.id,
+          text: `Reminder: ${event.title} starts tomorrow`,
+        });
+        sent += 1;
+      }
+    }
+    return sent;
   }
 }
