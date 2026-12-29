@@ -22,16 +22,29 @@ export function startLive(createSource: SourceFactory = defaultFactory) {
   //   source.addEventListener("job", e => { ... });
   //   Parse it: JSON.parse((e as MessageEvent<string>).data) as PrintJob
   //   and give it to jobs.upsert(...)
+  source.addEventListener("job", e => {
+    const job = JSON.parse((e as MessageEvent<string>).data) as PrintJob;
+    jobs.upsert(job);
+  });
 
   // TODO D2: "event: removed" carries { id }. Call jobs.remove(id).
+  source.addEventListener("removed", e => {
+    const { id } = JSON.parse((e as MessageEvent<string>).data) as { id: number };
+    jobs.remove(id);
+  });
 
   // TODO D3: "open": the stream is connected (at first, or again after the API restarted).
   //   Set status.value = "live", and load the list now: void jobs.load()
   //   Why now, and not before opening the stream? (Explain-it question 2)
+  source.addEventListener("open", () => {
+    status.value = "live";
+    void jobs.load();
+  });
 
   // TODO D4: "error": the connection broke. Set status.value = "reconnecting".
   //   EventSource tries again by itself, so there is nothing else to do.
-
-  void (null as PrintJob | null); // remove this line when you use PrintJob above
+  source.addEventListener("error", () => {
+    status.value = "reconnecting";
+  });
   return { status, stop: () => source.close() };
 }

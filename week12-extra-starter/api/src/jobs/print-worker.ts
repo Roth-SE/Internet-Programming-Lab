@@ -54,13 +54,6 @@ export class PrintWorker {
     //      await this.printer.printPage(job, page)
     //      this.store.update(job.id, { printed: page })
     //  - at the end: this.store.update(job.id, { status: 'done', error: null, finishedAt: new Date() })
-    this.store.update(job.id, { status: 'printing', attempts: 1});
-    for (let page = job.printed + 1; page <= job.pages; page++){
-      await this.printer.printPage(job, page);
-      this.store.update(job.id, {printed: page});
-    }
-    this.store.update(job.id, {status: 'done', error: null, finishedAt: new Date() });
-    //
     // TODO B (when A works): printPage sometimes throws a PaperJamError.
     //  - put the code above in a loop: attempt = 1 .. this.options.maxAttempts
     //    (and write attempts: attempt instead of attempts: 1)
@@ -71,5 +64,34 @@ export class PrintWorker {
     //    and go round the loop again.
     //  - the next attempt goes on from the page that jammed: job.printed says where
     //    (the store changes the job object itself, so job.printed is up to date)
+    for (let attempt = 1; attempt <= this.options.maxAttempts; attempt++) {
+      try {
+        this.store.update(job.id, { status: 'printing', attempts: attempt });
+        for (let page = job.printed + 1; page <= job.pages; page++) {
+          await this.printer.printPage(job, page);
+          this.store.update(job.id, { printed: page });
+        }
+        this.store.update(job.id, {
+          status: 'done',
+          error: null,
+          finishedAt: new Date(),
+        });
+        return;
+      } catch (err) {
+        const error = err instanceof Error ? err.message : String(err);
+
+        if (attempt === this.options.maxAttempts) {
+          this.store.update(job.id, {
+            status: 'failed',
+            error,
+            finishedAt: new Date(),
+          });
+          this.logger.warn(`Job #${job.id} (${job.fileName}) failed: ${error}`);
+        } else {
+          this.store.update(job.id, { status: 'retrying', error });
+          await this.options.sleep(this.options.retryMs * 2 ** (attempt - 1));
+        }
+      }
+    }
   }
 }

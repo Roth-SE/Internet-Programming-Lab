@@ -1,5 +1,5 @@
 import { Injectable, type MessageEvent } from '@nestjs/common';
-import { EMPTY, Observable, Subject, map } from 'rxjs';
+import { Observable, Subject, map } from 'rxjs';
 import type { JobMessage } from './print-job.js';
 
 // The announcements: the store publishes every change here,
@@ -21,6 +21,8 @@ export class JobEvents {
     // { type, data } becomes a MessageEvent { type, data }.
     // (They look the same here; MessageEvent is the shape Nest's @Sse() expects.
     // It can also carry `id` and `retry`.)
-    return EMPTY;
+    return this.messages.pipe(
+      map(({ type, data }): MessageEvent => ({ type, data })),
+    );
   }
 }

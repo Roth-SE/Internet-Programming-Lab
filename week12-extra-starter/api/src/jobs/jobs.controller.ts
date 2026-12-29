@@ -39,6 +39,10 @@ export class JobsController {
   //   @Sse('stream')
   //   stream(): Observable<MessageEvent> { return this.events.stream(); }
   // Put it HERE, before ':id', or "stream" would be read as an id.
+  @Sse('stream')
+  stream(): Observable<MessageEvent> {
+    return this.events.stream();
+}
 
   @Get(':id')
   get(@Param('id', ParseIntPipe) id: number): PrintJob {
@@ -72,4 +76,14 @@ export class JobsController {
   //  204 No Content if it is queued (this.store.remove(id)); 404 if there is no such job;
   //  409 Conflict (ConflictException) if it is printing, retrying, done or failed.
   //  The Cancel button in the Vue app already calls this route.
+  @Delete(':id')
+  @HttpCode(204)
+  cancel(@Param('id', ParseIntPipe) id: number): void {
+    const job = this.store.get(id);
+    if (!job) throw new NotFoundException(`No print job ${id}`);
+    if (job.status !== 'queued') {
+      throw new ConflictException(`Print job ${id} is already ${job.status}`);
+    }
+    this.store.remove(id);
+  }
 }
