@@ -1,0 +1,36 @@
+### Open this file in VS Code with the REST Client extension, or copy the lines to curl
+
+### A page of books (look at X-Query-Count, Cache-Control and ETag in the answer)
+GET http://localhost:3000/books
+
+### Filters and paging
+GET http://localhost:3000/books?genre=Fiction&q=moon&page=1&pageSize=20
+
+### A big page, gzipped (Part B3: look for Content-Encoding: gzip)
+GET http://localhost:3000/books?pageSize=50
+Accept-Encoding: gzip
+
+### One book
+GET http://localhost:3000/books/1
+
+### Paste the ETag of the answer above here: 304 Not Modified (Part B4)
+GET http://localhost:3000/books/1
+If-None-Match: W/"paste-the-etag-here"
+
+### The genres
+GET http://localhost:3000/genres
+
+### Reserve a book
+POST http://localhost:3000/reservations
+Content-Type: application/json
+
+{ "bookId": 2, "studentId": "e20230001" }
+
+### A wrong student ID: 400 with a message
+POST http://localhost:3000/reservations
+Content-Type: application/json
+
+{ "bookId": 2, "studentId": "1234" }
+
+### My reservations
+GET http://localhost:3000/reservations?studentId=e20230001
